@@ -4,21 +4,30 @@
 
 ## เริ่มใช้งาน
 
-เปิด Terminal ในโฟลเดอร์โปรเจ็กต์แล้วรัน
+ติดตั้ง [Blood 0.0.26](https://github.com/anomalyco/blood/tree/v0.0.26#get-started) และ GNU Make จากนั้นเปิด Terminal ในโฟลเดอร์โปรเจ็กต์แล้วรัน
 
 ```sh
 blood --version
-blood run
+make setup
+make dev
 ```
 
-เปิด [รายการมหาวิทยาลัย](http://127.0.0.1:8080/api/universities) หรือ [OpenAPI](http://127.0.0.1:8080/api/openapi.json) แล้วกด Ctrl+C เมื่อต้องการหยุดเซิร์ฟเวอร์ หากย้ายไปเครื่องอื่น ให้ติดตั้งตาม[คู่มือ Blood](https://github.com/anomalyco/blood/tree/v0.0.26#get-started) และรัน `blood pkg fetch` เพื่อดึงแพ็กเกจตาม `package.lock`
+`make setup` ดึงแพ็กเกจตาม `package.lock` และเปิดใช้ Git hook ใน checkout นี้ รันครั้งแรกหลัง clone หากต้องการเฉพาะแพ็กเกจให้ใช้ `make deps` เมื่อเซิร์ฟเวอร์เริ่มทำงาน เปิด [รายการมหาวิทยาลัย](http://127.0.0.1:8080/api/universities) หรือ [OpenAPI](http://127.0.0.1:8080/api/openapi.json) แล้วกด Ctrl+C เมื่อต้องการหยุด
+
+### ตั้งค่าในเครื่อง
+
+ใช้ค่าเริ่มต้นได้โดยไม่ต้องสร้างไฟล์ หากต้องการเปลี่ยนค่า ให้คัดลอก [.env.example](.env.example) ด้วย `cp -n .env.example .env` แล้วแก้ `.env` ก่อนเริ่มเซิร์ฟเวอร์ใหม่ ตัวแปรใน Terminal มีลำดับสูงสุด ตามด้วย `.env` ในโฟลเดอร์ที่รันคำสั่ง แล้วจึงใช้ค่าเริ่มต้น ทั้ง `make dev`, `blood run` และไบนารีอ่านค่าผ่านแพ็กเกจ [config](https://github.com/anomalyco/blood/tree/v0.0.26/pkg/config) ของ Blood
 
 | ตัวแปร | ค่าเริ่มต้น | รายละเอียด |
 | --- | --- | --- |
 | `PORT` | `8080` | พอร์ต TCP ตั้งแต่ 1 ถึง 65535 |
 | `DATABASE_PATH` | `universities.sqlite` | พาธไฟล์ SQLite อ้างอิงจากโฟลเดอร์ที่รันคำสั่ง |
 
-โปรแกรมสร้างฐานข้อมูลและรัน migration ที่ยังไม่ได้ใช้เมื่อเริ่มทำงาน หากต้องการทดลองกับไฟล์แยกและพอร์ตอื่น ให้รัน `PORT=8081 DATABASE_PATH=demo.sqlite blood run` โฟลเดอร์ปลายทางต้องมีอยู่ก่อน
+โปรแกรมสร้างฐานข้อมูลและรัน migration ที่ยังไม่ได้ใช้เมื่อเริ่มทำงาน หากต้องการทดลองกับไฟล์แยกและพอร์ตอื่น ให้รัน `PORT=8081 DATABASE_PATH=demo.sqlite make dev` โฟลเดอร์ปลายทางต้องมีอยู่ก่อน Git ละเว้น `.env` และ `.env.*` ยกเว้น `.env.example` ให้เก็บเฉพาะค่าตัวอย่างในไฟล์นี้
+
+### VS Code
+
+เปิดโฟลเดอร์โปรเจ็กต์ใน VS Code และติดตั้งส่วนขยายที่แนะนำใน [.vscode/extensions.json](.vscode/extensions.json) เมื่อเปิดไฟล์ `.blood` ใน workspace ที่เชื่อถือได้ [Blood for VS Code](https://marketplace.visualstudio.com/items?itemName=tobilg.vscode-blood) จะเปิด `blood lsp` สำหรับแสดงข้อผิดพลาด ดูชนิดข้อมูลเมื่อชี้เมาส์ และไปยังนิยามด้วย F12 หากหาโปรแกรมไม่พบ ให้กำหนด `blood.path` ใน User Settings แล้วเรียก `Blood: Restart Language Server` จาก Command Palette
 
 ## ทดลอง CRUD
 
@@ -60,7 +69,7 @@ curl -i "$base/$university_id"
 src/
   standalone.blood                 เปิด SQLite รัน migration และเริ่ม HTTP server
   app.blood                        ประกอบ layers ของแอป
-  lib/env.blood                    ตรวจพอร์ต
+  lib/env.blood                    โหลดและตรวจค่า PORT กับ DATABASE_PATH
   domains/                         University, UniversityError, Pagination
   databases/
     schema/                        แมปแถว SQL เป็น domain
@@ -94,6 +103,19 @@ POST และ PATCH รับ `UniversityWriteDto` ร่วมกันเพ�
 SeaORM และ Diesel เป็น Rust crates ใช้ผ่าน Cargo ในฝั่ง Rust การเรียกจาก Blood ต้องให้ Rust เปิดฟังก์ชันผ่าน C ABI หรือเปิดบริการแยกแล้วเขียน adapter เข้ากับ port เดิม วิธีนี้เหมาะเมื่อมีโค้ด Rust ที่ต้องนำมาใช้ซ้ำ ดู `blood guide ffi` สำหรับข้อกำหนดของตัวเชื่อม
 
 ## ตรวจสอบและ build
+
+| คำสั่ง | การทำงาน |
+| --- | --- |
+| `make dev` | เริ่ม API ด้วย `blood run` |
+| `make check` และ `make lint` | ตรวจชนิดข้อมูล การเป็นเจ้าของข้อมูล และกฎ lint |
+| `make test` | รันชุดทดสอบ |
+| `make build` | สร้างไบนารี `./university_api` |
+| `make ci` | รัน check, lint, test และ build ด้วย `--frozen` ตาม lockfile |
+| `make hooks` | ตั้ง `core.hooksPath` เป็น `.githooks` เฉพาะ repository นี้ |
+
+[Pre-commit hook](.githooks/pre-commit) ตรวจเฉพาะสถานะที่กำลังจะ commit โดยคัดลอกไฟล์จาก Git index ไปยังโฟลเดอร์ชั่วคราวแล้วรัน `blood --frozen check` และ `blood --frozen lint` หากตรวจไม่ผ่าน Git จะหยุด commit โดยคงไฟล์ที่แก้ไว้ ทดสอบ hook ได้ด้วย `git hook run pre-commit`
+
+[GitHub Actions](.github/workflows/ci.yml) รันเมื่อ push, เปิดหรืออัปเดต pull request และเมื่อสั่งรันเอง โดยติดตั้ง Blood ตาม `toolchain` ใน `package.blood` แล้วรัน `make deps` และ `make ci` บน Ubuntu
 
 `blood lint` อ่าน [blood-lint.json](blood-lint.json) และตรวจชื่อ public ตามแนวทางของ Blood เพิ่มเติม ใช้ `blood lint --fix --dry-run` เพื่อดูรายการที่แก้อัตโนมัติได้ก่อนรัน `blood lint --fix`
 

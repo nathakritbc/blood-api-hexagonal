@@ -1,4 +1,7 @@
 .blood/
+.env
+.env.*
+!.env.example
 *.exe
 *.dll
 *.pdb

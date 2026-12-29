@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+
+# GUI Git clients may not inherit the login shell's PATH.
+export PATH="$PATH:$HOME/.blood/bin"
+
+# Check exactly what Git will commit, including partially staged files.
+work=$(mktemp -d "${TMPDIR:-/tmp}/blood-precommit.XXXXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+git checkout-index --all --prefix="$work/project/"
+cd "$work/project"
+export BLOOD_DB="$work/store"
+blood --frozen check
+blood --frozen lint

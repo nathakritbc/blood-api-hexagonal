@@ -1,10 +1,12 @@
 namespace university_api
 
-pub fn main() fails { sql.Error, std.sys.IoError, http.RouteConflict, std.Malformed, std.Overflow } {
+pub fn main()
+    fails { sql.Error, std.sys.IoError, http.RouteConflict, config.Error, std.Malformed }
+{
     provide { std.sys.Host } {
-        let port = resolve_port(std.sys.Env.var("PORT") ?? "8080")?
-        let database = std.sys.Env.var("DATABASE_PATH") ?? "universities.sqlite"
-        provide { sql.sqlite.Open(database, .{}), App } {
+        let settings = load_config()?
+        let port = settings.port
+        provide { sql.sqlite.Open(settings.database_path, .{}), App } {
             let _ = migrate()?
             let listener = http.listen(port)?
             defer { std.sys.Net.close(move listener) ?? () }

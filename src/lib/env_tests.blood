@@ -1,0 +1,38 @@
+namespace university_api
+
+test "configuration defaults work without a dotenv file" {
+    provide { std.sys.MemFs, std.sys.Env.Test } {
+        let settings = load_config()?
+        assert settings.port == 8080
+        assert settings.database_path == "universities.sqlite"
+    }
+}
+
+test "dotenv supplies local defaults and process variables take priority" {
+    provide { std.sys.MemFs, std.sys.Env.Test } {
+        std.sys.write_text(".env", "PORT=8123\nDATABASE_PATH=\"local data.sqlite\"\n")?
+        let local = load_config()?
+        assert local.port == 8123
+        assert local.database_path == "local data.sqlite"
+        std.sys.Env.Test.set("PORT", "9001")
+        std.sys.Env.Test.set("DATABASE_PATH", "override.sqlite")
+        let settings = load_config()?
+        assert settings.port == 9001
+        assert settings.database_path == "override.sqlite"
+    }
+}
+
+test "invalid configuration stops startup" {
+    provide { std.sys.MemFs, std.sys.Env.Test } {
+        for invalid in ["PORT=0", "PORT=65536", "PORT=oops", "DATABASE_PATH="] {
+            std.sys.write_text(".env", invalid)?
+            let accepted = try {
+                let _ = load_config()?
+                true
+            } catch {
+                config.Error { .. } | std.Malformed { .. } => false,
+            }
+            assert !accepted
+        }
+    }
+}
