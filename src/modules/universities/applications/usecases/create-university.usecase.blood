@@ -1,0 +1,7 @@
+namespace university_api
+
+pub fn CreateUniversity.execute(command: CreateUniversityCommand) -> University
+    needs { UniversityRepository } fails { UniversityError } {
+    let name = resolve_university_name(command.name)?
+    UniversityRepository.create(CreateUniversityCommand { name })?
+}

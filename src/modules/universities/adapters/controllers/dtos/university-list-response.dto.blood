@@ -1,0 +1,31 @@
+namespace university_api
+
+@derive(Copy, std.Json)
+@std.Json(rename_all: "camelCase")
+pub struct PaginationResponseDto {
+    pub page: i64,
+    pub limit: i64,
+    pub total: i64,
+    pub total_pages: i64,
+}
+
+@derive(std.Json)
+pub struct UniversityListResponseDto {
+    pub items: Vec<UniversityResponseDto>,
+    pub pagination: PaginationResponseDto,
+}
+
+pub fn UniversityListResponseDto.from_list(move list: UniversityList) -> UniversityListResponseDto {
+    let meta = list.pagination
+    let pagination = PaginationResponseDto {
+        page: meta.page,
+        limit: meta.limit,
+        total: meta.total,
+        total_pages: meta.total_pages,
+    }
+    let items = Vec.with_capacity<UniversityResponseDto>(list.items.len())
+    list.items.drain_with { move item =>
+        items.push(UniversityResponseDto.from_domain(move item))
+    }
+    UniversityListResponseDto { items, pagination }
+}

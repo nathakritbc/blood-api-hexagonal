@@ -1,0 +1,20 @@
+namespace university_api
+
+priv fn ensure_positive_id(id: i64) fails { UniversityError } {
+    if id < 1 { fail .InvalidId }
+}
+
+priv fn resolve_university_name(raw: str) -> str fails { UniversityError } {
+    let name = raw.trim()
+    if name.is_empty() || name.contains("\0") { fail .InvalidName }
+    let count: u64 = 0
+    for _ in name.chars() {
+        count += 1
+        if count > 200 { fail .InvalidName }
+    }
+    name
+}
+
+priv fn require_university(move found: Option<University>) -> University fails { UniversityError } {
+    found ?? fail .Missing
+}

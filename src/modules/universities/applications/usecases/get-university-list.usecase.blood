@@ -1,0 +1,33 @@
+namespace university_api
+
+pub struct UniversityListQuery {
+    pub page: i64,
+    pub limit: i64,
+    pub q: str,
+}
+
+pub struct UniversityList {
+    pub items: Vec<University>,
+    pub pagination: Pagination,
+}
+
+pub fn GetUniversityList.execute(query: UniversityListQuery) -> UniversityList
+    needs { UniversityRepository } fails { UniversityError } {
+    let filter = resolve_filter(query)?
+    let rows = UniversityRepository.find_all(filter)?
+    build_page(query, move rows)
+}
+
+priv fn resolve_filter(query: UniversityListQuery) -> FindUniversitiesQuery fails { UniversityError } {
+    if query.limit < 1 || query.limit > 100 || query.page < 1 || query.page > 1_000_000 {
+        fail .InvalidPagination
+    }
+    let offset = (query.page - 1) * query.limit
+    FindUniversitiesQuery { offset, limit: query.limit, q: query.q.trim() }
+}
+
+priv fn build_page(query: UniversityListQuery, move rows: UniversityRows) -> UniversityList {
+    let total_pages = if rows.total == 0 { 0 } else { 1 + (rows.total - 1) / query.limit }
+    let pagination = Pagination { page: query.page, limit: query.limit, total: rows.total, total_pages }
+    UniversityList { items: move rows.items, pagination }
+}

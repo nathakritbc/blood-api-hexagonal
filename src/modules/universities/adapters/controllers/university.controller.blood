@@ -1,0 +1,55 @@
+namespace university_api
+
+@derive(http.Api)
+pub service Universities {
+    @http.get(path: "/", description: "List universities by page and optional name substring")
+    @http.query_struct(query)
+    fn list(query: UniversityQueryDto) -> UniversityListResponseDto fails { UniversityError }
+
+    @http.get(path: "/{id}")
+    fn get(id: str) -> UniversityResponseDto fails { UniversityError }
+
+    @http.post(path: "/", status: 201, max_body: 8192)
+    @http.body(body)
+    fn create(body: UniversityWriteDto) -> UniversityResponseDto fails { UniversityError }
+
+    @http.patch(path: "/{id}", max_body: 8192)
+    @http.body(body)
+    fn update(id: str, body: UniversityWriteDto) -> UniversityResponseDto fails { UniversityError }
+
+    @http.delete(path: "/{id}", status: 200)
+    fn delete(id: str) fails { UniversityError }
+}
+
+pub layer UniversityController: Universities needs { UniversityRepository } {
+    fn list(query: UniversityQueryDto) -> UniversityListResponseDto fails { UniversityError } {
+        let filter = UniversityListQuery { page: query.page, limit: query.limit, q: query.q.clone() }
+        let list = GetUniversityList.execute(filter)?
+        UniversityListResponseDto.from_list(move list)
+    }
+
+    fn get(id: str) -> UniversityResponseDto fails { UniversityError } {
+        let university = GetUniversityById.execute(parse_id(id)?)?
+        UniversityResponseDto.from_domain(move university)
+    }
+
+    fn create(body: UniversityWriteDto) -> UniversityResponseDto fails { UniversityError } {
+        let command = CreateUniversityCommand { name: body.name.clone() }
+        let created = CreateUniversity.execute(command)?
+        UniversityResponseDto.from_domain(move created)
+    }
+
+    fn update(id: str, body: UniversityWriteDto) -> UniversityResponseDto fails { UniversityError } {
+        let command = UpdateUniversityCommand { id: parse_id(id)?, name: body.name.clone() }
+        let updated = UpdateUniversity.execute(command)?
+        UniversityResponseDto.from_domain(move updated)
+    }
+
+    fn delete(id: str) fails { UniversityError } {
+        DeleteUniversity.execute(parse_id(id)?)?
+    }
+}
+
+priv fn parse_id(raw: str) -> i64 fails { UniversityError } {
+    std.num.parse_i64(raw) ?? fail .InvalidId
+}

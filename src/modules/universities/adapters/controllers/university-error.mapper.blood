@@ -1,0 +1,14 @@
+namespace university_api
+
+impl http.Status for UniversityError {
+    fn status(error: Self) -> u16 {
+        match error {
+            .InvalidId => 400,
+            .InvalidName | .InvalidPagination => 422,
+            .Missing => 404,
+            .Duplicate => 409,
+            .Unavailable => 503,
+            .Storage => 500,
+        }
+    }
+}

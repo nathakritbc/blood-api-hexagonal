@@ -1,0 +1,22 @@
+namespace university_api
+
+test "use cases normalize names and read back a paginated list" {
+    provide { std.sys.Clock.Fixed, sql.sqlite.Memory, UniversitySqliteRepository } {
+        let _ = migrate()?
+        let created = CreateUniversity.execute(CreateUniversityCommand { name: "  First  " })?
+        assert created.name == "First"
+        let page = GetUniversityList.execute(UniversityListQuery { page: 1, limit: 10, q: "irs" })?
+        assert page.items.len() == 1
+        assert page.items[0] == created
+        assert page.pagination.total_pages == 1
+    }
+}
+
+test "name validation counts Unicode code points and rejects NUL" {
+    let name = ""
+    for _ in 0..200 { name.push("ก") }
+    assert resolve_university_name(name)? == name
+    name.push("ก")
+    assert (try resolve_university_name(name)) is .Err(.InvalidName)
+    assert (try resolve_university_name("a\0b")) is .Err(.InvalidName)
+}

@@ -1,0 +1,28 @@
+namespace university_api
+
+test "migrations are repeatable and SQLite maps a university row" {
+    provide { std.sys.Clock.Fixed, sql.sqlite.Memory, UniversitySqliteRepository } {
+        assert migrate()? == 1
+        assert migrate()? == 0
+        let created = UniversityRepository.create(CreateUniversityCommand { name: "Example" })?
+        assert created.id == 1
+        assert created.created_at.ends_with("Z")
+        assert UniversityRepository.find_by_id(created.id)? == .Some(created)
+    }
+}
+
+test "search is literal, case insensitive for ASCII and paginated by name" {
+    provide { std.sys.Clock.Fixed, sql.sqlite.Memory, UniversitySqliteRepository } {
+        let _ = migrate()?
+        for name in ["Beta", "Alpha", "Gamma", "100%_O'Brien"] {
+            let _ = UniversityRepository.create(CreateUniversityCommand { name: name.clone() })?
+        }
+        let second = UniversityRepository.find_all(FindUniversitiesQuery { offset: 1, limit: 1, q: "A" })?
+        assert second.total == 3
+        assert second.items.len() == 1
+        assert second.items[0].name == "Beta"
+        let literal = UniversityRepository.find_all(FindUniversitiesQuery { offset: 0, limit: 20, q: "%_O'B" })?
+        assert literal.total == 1
+        assert literal.items[0].name == "100%_O'Brien"
+    }
+}

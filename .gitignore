@@ -1,0 +1,14 @@
+.blood/
+*.exe
+*.dll
+*.pdb
+*.lib
+*.exp
+*.o
+*.obj
+/university_api
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+.DS_Store

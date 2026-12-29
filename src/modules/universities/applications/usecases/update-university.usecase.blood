@@ -1,0 +1,9 @@
+namespace university_api
+
+pub fn UpdateUniversity.execute(command: UpdateUniversityCommand) -> University
+    needs { UniversityRepository } fails { UniversityError } {
+    ensure_positive_id(command.id)?
+    let name = resolve_university_name(command.name)?
+    let updated = UniversityRepository.update(UpdateUniversityCommand { id: command.id, name })?
+    require_university(move updated)?
+}

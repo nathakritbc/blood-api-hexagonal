@@ -1,0 +1,7 @@
+namespace university_api
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct UniversityWriteDto {
+    pub name: str,
+}

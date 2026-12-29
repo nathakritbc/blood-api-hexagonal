@@ -1,0 +1,97 @@
+namespace university_api
+
+test "HTTP creates a university and reads it by id" {
+    provide { std.sys.Clock.Fixed, sql.sqlite.Memory, App } {
+        let _ = migrate()?
+        let response = http.call_req(http.TestReq.post("/api/universities").body_json(r#"{"name":" Chiang Mai "}"#))
+        assert response.status == 201
+        let created = response.json<UniversityResponseDto>()?
+        assert created.name == "Chiang Mai"
+        let found = http.call_req(http.TestReq.get("/api/universities/${created.id}"))
+        assert found.status == 200
+        assert found.json<UniversityResponseDto>()? == created
+    }
+}
+
+test "HTTP updates, soft deletes, and permits reusing a deleted name" {
+    provide { std.sys.Clock.Fixed, sql.sqlite.Memory, App } {
+        let _ = migrate()?
+        let collection = "/api/universities"
+        let path = "/api/universities/1"
+        let original = UniversityWriteDto { name: "First" }
+        let replacement = UniversityWriteDto { name: "มหาวิทยาลัยเชียงใหม่" }
+        assert http.call_req(http.TestReq.post(collection).json(original)).status == 201
+        let changed = http.call_req(http.TestReq.patch(path).json(replacement))
+        assert changed.status == 200
+        assert changed.json<UniversityResponseDto>()?.name == replacement.name
+        assert http.call_req(http.TestReq.post(collection).json(replacement)).status == 409
+        assert http.call_req(http.TestReq.delete(path)).status == 200
+        assert http.call_req(http.TestReq.get(path)).status == 404
+        assert http.call_req(http.TestReq.patch(path).json(original)).status == 404
+        assert http.call_req(http.TestReq.delete(path)).status == 404
+        let empty = http.call_req(http.TestReq.get(collection)).json<UniversityListResponseDto>()?
+        assert empty.items.is_empty()
+        assert empty.pagination.total == 0
+        assert empty.pagination.total_pages == 0
+        let recreated = http.call_req(http.TestReq.post(collection).json(replacement))
+        assert recreated.status == 201
+        assert recreated.json<UniversityResponseDto>()?.id != 1
+    }
+}
+
+test "HTTP rejects invalid payloads, IDs, and page bounds" {
+    provide { std.sys.Clock.Fixed, sql.sqlite.Memory, App } {
+        let _ = migrate()?
+        let path = "/api/universities"
+        for invalid in ["{", "{}", r#"{"name":"   "}"#, r#"{"name":42}"#, r#"{"name":"x","id":3}"#] {
+            assert http.call_req(http.TestReq.post(path).body_json(invalid)).status == 422
+        }
+        for id in ["abc", "0", "-1", "99999999999999999999999"] {
+            assert http.call_req(http.TestReq.get("$path/$id")).status == 400
+        }
+        for query in ["limit=0", "limit=101", "page=0", "page=1000001"] {
+            assert http.call_req(http.TestReq.get("$path?$query")).status == 422
+        }
+        assert http.call_req(http.TestReq.get("$path?page=oops")).status == 400
+        assert http.call_req(http.TestReq.patch("$path/1").body_json(r#"{"name":""}"#)).status == 422
+        let page = http.call_req(http.TestReq.get(path)).json<UniversityListResponseDto>()?
+        assert page.items.is_empty()
+        assert page.pagination.page == 1 && page.pagination.limit == 20
+    }
+}
+
+test "OpenAPI includes the mounted university paths" {
+    provide { std.sys.Clock.Fixed, sql.sqlite.Memory, App } {
+        let response = http.call_req(http.TestReq.get("/api/openapi.json"))
+        assert response.status == 200
+        let spec = response.body_text()?
+        assert spec.contains("/api/universities/{id}")
+        assert spec.contains("\"patch\"")
+    }
+}
+
+test "HTTP list maps query fields and keeps the public JSON names" {
+    provide { std.sys.Clock.Fixed, sql.sqlite.Memory, App } {
+        let _ = migrate()?
+        let path = "/api/universities"
+        for name in ["Alpha", "Beta", "Other"] {
+            let body = UniversityWriteDto { name: name.clone() }
+            assert http.call_req(http.TestReq.post(path).json(body)).status == 201
+        }
+        let response = http.call_req(http.TestReq.get("$path?page=2&limit=1&q=a"))
+        assert response.status == 200
+        let list = response.json<UniversityListResponseDto>()?
+        assert list.items.len() == 1
+        assert list.items[0].name == "Beta"
+        assert list.pagination.page == 2 && list.pagination.limit == 1
+        assert list.pagination.total == 2
+        let text = response.body_text()?
+        let json = std.json.Cursor.new(text)
+        assert json.field("pagination")?.field("totalPages")?.as_i64()? == 2
+        let result = http.call_req(http.TestReq.get("$path/2")).body_text()?
+        let item = std.json.Cursor.new(result)
+        assert item.field("createdAt")?.as_str()? == list.items[0].created_at
+        assert item.field("updatedAt")?.as_str()? == list.items[0].updated_at
+        assert http.call_req(http.TestReq.get("$path?page=1&page=2")).status == 400
+    }
+}

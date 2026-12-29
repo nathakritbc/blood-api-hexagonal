@@ -1,0 +1,19 @@
+namespace university_api
+
+@derive(std.Json, Eq, Show)
+@std.Json(rename_all: "camelCase")
+pub struct UniversityResponseDto {
+    pub id: i64,
+    pub name: str,
+    pub created_at: str,
+    pub updated_at: str,
+}
+
+pub fn UniversityResponseDto.from_domain(move university: University) -> UniversityResponseDto {
+    UniversityResponseDto {
+        id: university.id,
+        name: move university.name,
+        created_at: move university.created_at,
+        updated_at: move university.updated_at,
+    }
+}

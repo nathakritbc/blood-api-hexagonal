@@ -1,0 +1,7 @@
+namespace university_api
+
+pub fn GetUniversityById.execute(id: i64) -> University needs { UniversityRepository } fails { UniversityError } {
+    ensure_positive_id(id)?
+    let found = UniversityRepository.find_by_id(id)?
+    require_university(move found)?
+}

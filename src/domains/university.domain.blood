@@ -1,0 +1,20 @@
+namespace university_api
+
+@derive(Eq, Show)
+pub struct University {
+    pub id: i64,
+    pub name: str,
+    pub created_at: str,
+    pub updated_at: str,
+}
+
+@derive(Copy, Eq, Show)
+pub enum UniversityError {
+    InvalidId,
+    InvalidName,
+    InvalidPagination,
+    Missing,
+    Duplicate,
+    Unavailable,
+    Storage,
+}

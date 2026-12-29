@@ -1,0 +1,11 @@
+namespace university_api
+
+pub fn DeleteUniversity.execute(id: i64) needs { UniversityRepository } fails { UniversityError } {
+    ensure_positive_id(id)?
+    let deleted = UniversityRepository.delete(id)?
+    ensure_deleted(deleted)?
+}
+
+priv fn ensure_deleted(deleted: bool) fails { UniversityError } {
+    if !deleted { fail .Missing }
+}

@@ -1,0 +1,21 @@
+namespace university_api
+
+@derive(http.Api)
+@http.Api(prefix: "/api")
+pub service Api {
+    @http.mount(path: "/universities")
+    fn universities(mut request: http.At<Universities.Http.Routes>) -> http.Response
+
+    @http.get(path: "/openapi.json")
+    fn openapi() -> http.Response
+}
+
+pub layer ModuleRegistry: Api needs { Universities } {
+    fn universities(mut request: http.At<Universities.Http.Routes>) -> http.Response {
+        Universities.Http.handle(mut request)
+    }
+
+    fn openapi() -> http.Response {
+        http.Response.text(200, Api.Http.contract().openapi()).with_content_type("application/json")
+    }
+}

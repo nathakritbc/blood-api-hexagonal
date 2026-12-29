@@ -1,0 +1,23 @@
+namespace university_api
+
+pub struct CreateUniversityCommand { pub name: str }
+pub struct UpdateUniversityCommand { pub id: i64, pub name: str }
+
+pub struct FindUniversitiesQuery {
+    pub offset: i64,
+    pub limit: i64,
+    pub q: str,
+}
+
+pub struct UniversityRows {
+    pub items: Vec<University>,
+    pub total: i64,
+}
+
+pub service UniversityRepository {
+    fn find_all(query: FindUniversitiesQuery) -> UniversityRows fails { UniversityError }
+    fn find_by_id(id: i64) -> Option<University> fails { UniversityError }
+    fn create(command: CreateUniversityCommand) -> University fails { UniversityError }
+    fn update(command: UpdateUniversityCommand) -> Option<University> fails { UniversityError }
+    fn delete(id: i64) -> bool fails { UniversityError }
+}

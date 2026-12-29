@@ -1,0 +1,19 @@
+namespace university_api
+
+@derive(sql.Table)
+@sql.Table(name: "universities")
+pub struct UniversityRow {
+    pub id: i64,
+    pub name: str,
+    pub created_at: str,
+    pub updated_at: str,
+}
+
+pub fn UniversityRow.into_domain(move row: UniversityRow) -> University {
+    University {
+        id: row.id,
+        name: move row.name,
+        created_at: move row.created_at,
+        updated_at: move row.updated_at,
+    }
+}

@@ -1,0 +1,8 @@
+namespace university_api
+
+@derive(http.Query)
+pub struct UniversityQueryDto {
+    pub page: i64 = 1,
+    pub limit: i64 = 20,
+    pub q: str = "",
+}

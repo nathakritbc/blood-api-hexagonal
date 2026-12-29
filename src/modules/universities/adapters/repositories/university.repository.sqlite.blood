@@ -1,0 +1,51 @@
+namespace university_api
+
+priv fn storage_error(error: sql.Error) -> UniversityError {
+    match error {
+        .UniqueViolation => .Duplicate,
+        .Busy | .Timeout => .Unavailable,
+        _ => .Storage,
+    }
+}
+
+priv fn read_page(query: FindUniversitiesQuery) -> UniversityRows needs { sql.Db } fails { sql.Error } {
+    let filter = sql"WHERE deleted_at IS NULL AND instr(lower(name), lower(${query.q})) > 0"
+    let count = sql"SELECT count(*) FROM universities $filter"
+    let page = sql"SELECT ${UniversityRow.cols()} FROM universities $filter ORDER BY name, id LIMIT ${query.limit} OFFSET ${query.offset}"
+    sql.tx(|mut tx: sql.Tx| -> UniversityRows {
+        let total = tx.scalar<i64>(count)?
+        let rows = tx.query_as<UniversityRow>(page)?
+        let items = rows.map { row => row.clone().into_domain() }
+        UniversityRows { items, total }
+    })?
+}
+
+pub layer UniversitySqliteRepository: UniversityRepository needs { sql.Db } {
+    fn find_all(query: FindUniversitiesQuery) -> UniversityRows fails { UniversityError } {
+        read_page(query) catch { e => fail storage_error(e) }
+    }
+
+    fn find_by_id(id: i64) -> Option<University> fails { UniversityError } {
+        let select = sql"SELECT ${UniversityRow.cols()} FROM universities WHERE id = $id AND deleted_at IS NULL"
+        let row = select.query_opt<UniversityRow>() catch { e => fail storage_error(e) }
+        row.map { move r => r.into_domain() }
+    }
+
+    fn create(command: CreateUniversityCommand) -> University fails { UniversityError } {
+        let insert = sql"INSERT INTO universities(name) VALUES(${command.name}) RETURNING ${UniversityRow.cols()}"
+        let row = insert.returning_one<UniversityRow>() catch { e => fail storage_error(e) }
+        row.into_domain()
+    }
+
+    fn update(command: UpdateUniversityCommand) -> Option<University> fails { UniversityError } {
+        let update = sql"UPDATE universities SET name = ${command.name}, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ${command.id} AND deleted_at IS NULL RETURNING ${UniversityRow.cols()}"
+        let row = update.returning_opt<UniversityRow>() catch { e => fail storage_error(e) }
+        row.map { move r => r.into_domain() }
+    }
+
+    fn delete(id: i64) -> bool fails { UniversityError } {
+        let archive = sql"UPDATE universities SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = $id AND deleted_at IS NULL"
+        let affected = archive.exec() catch { e => fail storage_error(e) }
+        affected == 1
+    }
+}
